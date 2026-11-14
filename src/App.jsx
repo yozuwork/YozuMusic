@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FiChevronLeft, FiChevronRight, FiDisc, FiMusic, FiPlus, FiSliders, FiTag, FiX } from 'react-icons/fi'
+import MoodHome from './components/MoodHome.jsx'
 import ActionModal from './components/ActionModal.jsx'
 import AuthGate from './components/AuthGate.jsx'
 import Header from './components/Header.jsx'
@@ -79,6 +80,7 @@ function App() {
 
   // Firestore 模式下的歌曲分頁（真正呼叫 API 取當頁資料，取代下面 visibleSongs/displayedSongs 的整包前端切片）
   const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [songRevision, setSongRevision] = useState(0)
   const [songPageIndex, setSongPageIndex] = useState(0)
   const [songPageItems, setSongPageItems] = useState([])
   const [songHasNextPage, setSongHasNextPage] = useState(false)
@@ -94,9 +96,9 @@ function App() {
   }, [search])
 
   useEffect(() => {
-    if (!remoteFirestore || activeCategory === '作品') return undefined
+    if (!remoteFirestore || (activeCategory === '作品' || activeCategory === 'home')) return undefined
 
-    const filterKey = JSON.stringify({ activeCategory, activeTag, favoriteOnly, debouncedSearch, sort, pageSize })
+    const filterKey = JSON.stringify({ activeCategory, activeTag, favoriteOnly, debouncedSearch, sort, pageSize, songRevision })
     let pageIndexToUse = songPageIndex
     if (songFilterKeyRef.current !== filterKey) {
       songFilterKeyRef.current = filterKey
@@ -131,16 +133,16 @@ function App() {
       if (!cancelled) setSongPageLoading(false)
     })
     return () => { cancelled = true }
-  }, [remoteFirestore, activeCategory, activeTag, favoriteOnly, debouncedSearch, sort, pageSize, songPageIndex])
+  }, [remoteFirestore, activeCategory, activeTag, favoriteOnly, debouncedSearch, sort, pageSize, songPageIndex, songRevision])
 
   useEffect(() => {
-    if (!remoteFirestore || activeCategory === '作品') return undefined
+    if (!remoteFirestore || (activeCategory === '作品' || activeCategory === 'home')) return undefined
     let cancelled = false
     fetchSongsCount({ category: activeCategory, tag: activeTag, favoriteOnly, searchPrefix: debouncedSearch })
       .then((count) => { if (!cancelled) setSongTotalCount(count) })
       .catch((error) => console.error('無法讀取歌曲總數：', error))
     return () => { cancelled = true }
-  }, [remoteFirestore, activeCategory, activeTag, favoriteOnly, debouncedSearch])
+  }, [remoteFirestore, activeCategory, activeTag, favoriteOnly, debouncedSearch, songRevision])
 
   const songTotalPages = pageSize === 'flow' ? 1 : Math.max(1, Math.ceil(songTotalCount / Number(pageSize)))
 
@@ -266,6 +268,7 @@ function App() {
       }
       if (editingSong) await updateSong(editingSong.id, nextSong)
       else await addSong(nextSong)
+      setSongRevision((value) => value + 1)
       closeModal()
       setActionModal({
         mode: 'success',
@@ -273,7 +276,7 @@ function App() {
         message: `「${song.title}」已儲存到音樂庫。`,
       })
     } catch {
-      setActionModal({ mode: 'error', title: '歌曲儲存失敗', message: '目前無法儲存這首歌，請稍後再試。' })
+      throw new Error('目前無法儲存這首歌，請稍後再試。')
     }
   }
 
@@ -455,9 +458,30 @@ function App() {
     if (work) openWorkEdit(work)
   }
 
+  const themeTags = useMemo(() => {
+    const tags = new Map()
+    Object.entries(tagsBySection).filter(([section]) => section !== '作品').forEach(([, items]) => {
+      items.forEach((tag) => { if (!tags.has(tag.id)) tags.set(tag.id, tag) })
+    })
+    songs.forEach((song) => song.tags.forEach((id) => { if (!tags.has(id)) tags.set(id, { id, label: id }) }))
+    return [...tags.values()]
+  }, [tagsBySection, songs])
+
   const viewName = activeCategory === 'all' ? '全部收藏' : activeCategory
-  const currentTags = tagsBySection[activeCategory] || []
+  const currentTags = activeCategory === 'all' || activeCategory === 'home' ? themeTags : tagsBySection[activeCategory] || []
   const tagLabels = Object.fromEntries(currentTags.map((tag) => [tag.id, tag.label]))
+
+  function openTheme(tag, add = false) {
+    setActiveCategory('all')
+    setActiveTag(tag.id)
+    setSearch('')
+    setMobileView('library')
+    if (add) {
+      setEditingSong(null)
+      setSongDefaults({ categories: [], tags: [tag.id] })
+      setModalOpen(true)
+    }
+  }
 
   if (!isOwner) {
     return (
@@ -470,6 +494,7 @@ function App() {
   async function toggleFavorite(song) {
     try {
       await updateSong(song.id, { favorite: !song.favorite })
+      setSongRevision((value) => value + 1)
     } catch {
       setActionModal({ mode: 'error', title: '更新最愛失敗', message: '目前無法更新這首歌，請稍後再試。' })
     }
@@ -481,7 +506,7 @@ function App() {
         user={user}
         onLogout={logout}
         search={search}
-        onSearchChange={setSearch}
+        onSearchChange={(value) => { setSearch(value); if (activeCategory === 'home') setActiveCategory('all') }}
         onAdd={activeCategory === '作品' ? openWorkAdd : openAdd}
         addLabel={activeCategory === '作品' ? '新增作品' : '貼上音樂'}
         theme={theme}
@@ -503,6 +528,8 @@ function App() {
       <main>
         {route.notFound || (route.workId && !routeWork) ? (
           <div className="empty-state"><FiMusic /><h2>{route.notFound ? '找不到這個頁面' : '作品尚未載入或已不存在'}</h2><button type="button" onClick={() => setActiveCategory('作品')}>返回作品</button></div>
+        ) : activeCategory === 'home' ? (
+          <MoodHome tags={themeTags} songs={songs} remoteFirestore={remoteFirestore} onOpen={openTheme} onBrowse={() => setActiveCategory('all')} />
         ) : route.workId ? (
           <WorkModal
             key={route.workId}

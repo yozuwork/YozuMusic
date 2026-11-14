@@ -66,12 +66,20 @@ export default function useSongLibrary(allowRemote = false) {
   }, [allowRemote, remoteFirestore])
 
   function updateLocal(updater) {
-    setSongs((current) => {
-      const next = updater(current)
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
-      return next
-    })
+    setSongs(updater)
   }
+
+  useEffect(() => {
+    // Let the saved state paint before serializing the library and cover images.
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(songs))
+      } catch (error) {
+        console.warn('[YozuMusic] 無法更新本機歌曲快取', error)
+      }
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [songs])
 
   async function addSong(song) {
     const nextSong = { ...song, id: crypto.randomUUID(), createdAt: new Date().toISOString() }

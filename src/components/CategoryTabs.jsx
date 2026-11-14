@@ -2,6 +2,7 @@ import { FiBookOpen, FiGrid, FiHeadphones, FiMic, FiMusic, FiPenTool } from 'rea
 import { categoryUrl } from '../utils/routes.js'
 
 const icons = {
+  home: FiHeadphones,
   all: FiGrid,
   BGM: FiHeadphones,
   MUSIC: FiMusic,
@@ -11,7 +12,7 @@ const icons = {
 }
 
 export default function CategoryTabs({ categories, active, songs, workCount = 0, onChange }) {
-  const items = ['all', ...categories]
+  const items = ['home', 'all', ...categories]
 
   return (
     <nav className="category-tabs" aria-label="音樂主分類">
@@ -35,8 +36,8 @@ export default function CategoryTabs({ categories, active, songs, workCount = 0,
             }}
           >
             <Icon aria-hidden="true" />
-            <span>{category === 'all' ? '全部收藏' : category}</span>
-            <small>{String(count).padStart(2, '0')}</small>
+            <span>{category === 'home' ? '心情首頁' : category === 'all' ? '全部收藏' : category}</span>
+            {category !== 'home' && <small>{String(count).padStart(2, '0')}</small>}
           </a>
         )
       })}

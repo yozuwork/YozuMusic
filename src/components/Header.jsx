@@ -66,10 +66,10 @@ export default function Header({ user, onLogout, search, onSearchChange, onAdd, 
             </div>
           )}
         </div>
-        <a className="brand-name" href={categoryUrl('all')} onClick={(event) => {
+        <a className="brand-name" href={categoryUrl('home')} onClick={(event) => {
           if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
           event.preventDefault()
-          onCategoryChange('all')
+          onCategoryChange('home')
         }} aria-label="柚子音樂庫首頁">柚子音樂庫</a>
       </div>
 

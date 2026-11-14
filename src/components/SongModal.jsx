@@ -48,6 +48,8 @@ function ToggleGroup({ label, options, values, onChange, required }) {
 
 export default function SongModal({ open, song, works = [], moodTags = MOOD_TAGS, defaults, onClose, onSave, onCreateWork }) {
   const [form, setForm] = useState(emptyForm)
+  const savingRef = useRef(false)
+  const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState('')
   const [metadataStatus, setMetadataStatus] = useState('idle')
   const [isProcessingCover, setIsProcessingCover] = useState(false)
@@ -131,7 +133,7 @@ export default function SongModal({ open, song, works = [], moodTags = MOOD_TAGS
     if (!open) return undefined
     const handleKeyDown = (event) => {
       if (event.key !== 'Escape' || isWorkPickerOpen) return
-      onClose()
+      if (!savingRef.current) onClose()
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
@@ -215,8 +217,9 @@ export default function SongModal({ open, song, works = [], moodTags = MOOD_TAGS
     }
   }
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault()
+    if (savingRef.current || isProcessingCover) return
     if (!isWebUrl(form.url.trim())) {
       setError('請輸入有效的 http 或 https 音樂連結。')
       return
@@ -230,7 +233,11 @@ export default function SongModal({ open, song, works = [], moodTags = MOOD_TAGS
       return
     }
 
-    onSave({
+    savingRef.current = true
+    setIsSaving(true)
+    setError('')
+    try {
+    await onSave({
       ...form,
       url: form.url.trim(),
       title: form.title.trim(),
@@ -242,15 +249,21 @@ export default function SongModal({ open, song, works = [], moodTags = MOOD_TAGS
       platform: getPlatform(form.url),
       favorite: song?.favorite ?? false,
     })
+    } catch (saveError) {
+      setError(saveError.message || '儲存失敗，請稍後再試。')
+    } finally {
+      savingRef.current = false
+      setIsSaving(false)
+    }
   }
 
   if (!open) return null
 
   return (
     <>
-    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && !isSaving && onClose()}>
       <section className="song-modal" role="dialog" aria-modal="true" aria-labelledby="song-modal-title">
-        <button className="modal-close" type="button" aria-label="關閉" onClick={onClose}><FiX /></button>
+        <button className="modal-close" type="button" aria-label="關閉" disabled={isSaving} onClick={onClose}><FiX /></button>
         <div
           className="modal-preview"
           tabIndex="0"
@@ -280,7 +293,8 @@ export default function SongModal({ open, song, works = [], moodTags = MOOD_TAGS
           )}
         </div>
 
-        <form className="song-form" onSubmit={submit}>
+        <form className="song-form" onSubmit={submit} aria-busy={isSaving}>
+          <fieldset className="song-form-fields" disabled={isSaving}>
           <div className="form-field full-width">
             <label htmlFor="song-url">音樂連結 <span>*</span></label>
             <div className="url-input-wrap">
@@ -340,10 +354,12 @@ export default function SongModal({ open, song, works = [], moodTags = MOOD_TAGS
           </div>
 
           {error && <p className="form-error" role="alert">{error}</p>}
+          {isSaving && <p role="status">正在儲存歌曲，請稍候…</p>}
           <div className="modal-actions">
-            <button className="cancel-button" type="button" onClick={onClose}>取消</button>
-            <button className="save-button" type="submit">{song ? '儲存變更' : '收藏這首歌'} <FiCheck /></button>
+            <button className="cancel-button" type="button" disabled={isSaving} onClick={onClose}>取消</button>
+            <button className="save-button" type="submit" disabled={isSaving || isProcessingCover}>{isSaving ? '儲存中…' : song ? '儲存變更' : '收藏這首歌'} <FiCheck /></button>
           </div>
+          </fieldset>
         </form>
       </section>
     </div>
