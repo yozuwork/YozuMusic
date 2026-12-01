@@ -78,7 +78,7 @@ export default function SongModal({ open, song, works = [], moodTags = MOOD_TAGS
       coverUrl: song.coverUrl,
       categories: Array.isArray(song.categories) ? song.categories : [],
       tags: Array.isArray(song.tags) ? song.tags : [],
-      note: song.note,
+      note: song.note || '',
       workId: song.workId || '',
       workTitle: song.workTitle || works.find((work) => work.id === song.workId)?.title || '',
     } : {
@@ -349,8 +349,9 @@ export default function SongModal({ open, song, works = [], moodTags = MOOD_TAGS
           <ToggleGroup label="歌曲感覺" options={moodTags} values={form.tags} onChange={(tags) => setForm((current) => ({ ...current, tags }))} />
 
           <div className="form-field full-width">
-            <label htmlFor="song-note">收藏備註</label>
-            <textarea id="song-note" name="note" rows="3" value={form.note} placeholder="在哪個時刻想再聽見它？" onChange={updateField} />
+            <label htmlFor="song-note">歌曲描述</label>
+            <textarea id="song-note" name="note" rows="4" value={form.note} placeholder="例如：溫暖又帶點懷念的鋼琴旋律，像傍晚散步時的微風，適合放鬆、閱讀。" onChange={updateField} />
+            <small>記下氛圍、情緒或適合聆聽的情境，描述會顯示在歌曲卡片上。</small>
           </div>
 
           {error && <p className="form-error" role="alert">{error}</p>}

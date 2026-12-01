@@ -75,6 +75,11 @@ export default function SongCard({ song, work, tagLabels, onEdit, onDelete, onTo
           {songTags.filter((tag) => tagLabels[tag]).slice(0, 3).map((tag) => <span key={tag}>#{tagLabels[tag]}</span>)}
         </div>
 
+        <div className="song-description">
+          {song.note?.trim() && <p>{song.note}</p>}
+          {!selectionMode && <button type="button" className="song-description-edit" onClick={() => onEdit(song)} aria-label={`${song.note?.trim() ? '編輯' : '新增'} ${song.title} 的歌曲描述`}><FiEdit3 aria-hidden="true" />{song.note?.trim() ? '編輯描述' : '新增描述'}</button>}
+        </div>
+
         {(work || song.workTitle) && (
           <button className="song-work-link" type="button" onClick={() => onOpenWork(work?.id || song.workId)}>
             <FiBookOpen aria-hidden="true" /> {work?.title || song.workTitle}
@@ -86,7 +91,6 @@ export default function SongCard({ song, work, tagLabels, onEdit, onDelete, onTo
         </div>
 
         <div className="card-footer">
-          <span className="note-preview">{song.note || '沒有備註'}</span>
           {!selectionMode && <details className="more-menu">
             <summary aria-label="更多操作"><FiMoreHorizontal aria-hidden="true" /></summary>
             <div>

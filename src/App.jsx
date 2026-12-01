@@ -529,7 +529,7 @@ function App() {
         {route.notFound || (route.workId && !routeWork) ? (
           <div className="empty-state"><FiMusic /><h2>{route.notFound ? '找不到這個頁面' : '作品尚未載入或已不存在'}</h2><button type="button" onClick={() => setActiveCategory('作品')}>返回作品</button></div>
         ) : activeCategory === 'home' ? (
-          <MoodHome tags={themeTags} songs={songs} remoteFirestore={remoteFirestore} onOpen={openTheme} onBrowse={() => setActiveCategory('all')} />
+          <MoodHome onPlay={playSong} songRevision={songRevision} tags={themeTags} songs={songs} remoteFirestore={remoteFirestore} onOpen={openTheme} onBrowse={() => setActiveCategory('all')} />
         ) : route.workId ? (
           <WorkModal
             key={route.workId}
